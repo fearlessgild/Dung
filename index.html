@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LocoDreamz Offline Arcade</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+    body {
+      margin: 0; background: #0d0f14; color: #f4f6fb;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 16px;
+    }
+    header { width: 100%; max-width: 420px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    h1 { font-size: 20px; margin: 0; color: #38bdf8; letter-spacing: 0.5px; }
+    .back-btn {
+      background: #1e2533; color: #fff; border: 1px solid #334155;
+      padding: 8px 14px; border-radius: 8px; font-weight: bold; font-size: 14px; display: none;
+    }
+    .screen { width: 100%; max-width: 420px; display: none; flex-direction: column; align-items: center; }
+    .screen.active { display: flex; }
+
+    /* Menu Grid */
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
+    .card {
+      background: #161b26; border: 1px solid #283144; border-radius: 14px;
+      padding: 20px 12px; text-align: center; cursor: pointer; transition: transform 0.1s;
+    }
+    .card:active { transform: scale(0.96); border-color: #38bdf8; }
+    .card-icon { font-size: 36px; margin-bottom: 8px; }
+    .card-title { font-weight: bold; font-size: 16px; margin-bottom: 4px; }
+    .card-tag { font-size: 12px; color: #94a3b8; }
+
+    /* Shared Game UI */
+    canvas { background: #141923; border: 2px solid #283144; border-radius: 12px; width: 100%; max-width: 360px; }
+    .controls { display: flex; gap: 10px; width: 100%; max-width: 360px; margin-top: 12px; }
+    button.btn {
+      flex: 1; padding: 14px; border: none; border-radius: 10px;
+      background: #2563eb; color: white; font-weight: bold; font-size: 16px;
+    }
+    button.btn.alt { background: #1e293b; border: 1px solid #334155; }
+    .status { font-size: 16px; font-weight: bold; margin: 10px 0; text-align: center; min-height: 24px; }
+
+    /* Ayo (African Board) */
+    .ayo-board { background: #451a03; border: 3px solid #78350f; border-radius: 16px; padding: 12px; width: 100%; }
+    .ayo-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 8px 0; }
+    .pit {
+      background: #78350f; border-radius: 50%; aspect-ratio: 1; display: flex;
+      align-items: center; justify-content: center; font-weight: bold; font-size: 18px; color: #fef3c7;
+      border: 2px solid #92400e;
+    }
+    .pit.playable { cursor: pointer; border-color: #fbbf24; }
+
+    /* Ludo Track */
+    .ludo-track { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; width: 100%; margin: 10px 0; }
+    .tile {
+      background: #1e293b; border-radius: 8px; aspect-ratio: 1; display: flex;
+      align-items: center; justify-content: center; font-size: 13px; font-weight: bold; position: relative;
+    }
+    .tile.goal { background: #065f46; border: 2px solid #10b981; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1 id="headerTitle">LOCODREAMZ ARCADE</h1>
+    <button class="back-btn" id="backBtn" onclick="goHome()">← Menu</button>
+  </header>
+
+  <!-- MAIN MENU -->
+  <div id="menuScreen" class="screen active">
+    <div class="grid">
+      <div class="card" onclick="openGame('temple')">
+        <div class="card-icon">🏃🏾‍♂️</div>
+        <div class="card-title">Temple Dash</div>
+        <div class="card-tag">Runner • Western</div>
+      </div>
+      <div class="card" onclick="openGame('zuma')">
+        <div class="card-icon">🔮</div>
+        <div class="card-title">Zuma Match</div>
+        <div class="card-tag">Shooter • Arcade</div>
+      </div>
+      <div class="card" onclick="openGame('ayo')">
+        <div class="card-icon">🪵</div>
+        <div class="card-title">Ayo Olopon</div>
+        <div class="card-tag">Strategy • African</div>
+      </div>
+      <div class="card" onclick="openGame('ludo')">
+        <div class="card-icon">🎲</div>
+        <div class="card-title">Ludo Sprint</div>
+        <div class="card-tag">Board • Classic</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1. TEMPLE DASH -->
+  <div id="templeScreen" class="screen">
+    <div class="status" id="templeScore">Score: 0</div>
+    <canvas id="templeCanvas" width="300" height="360"></canvas>
+    <div class="controls">
+      <button class="btn alt" onclick="moveRunner(-1)">◀ LEFT</button>
+      <button class="btn" onclick="startTemple()">START</button>
+      <button class="btn alt" onclick="moveRunner(1)">RIGHT ▶</button>
+    </div>
+  </div>
+
+  <!-- 2. ZUMA MATCH -->
+  <div id="zumaScreen" class="screen">
+    <div class="status" id="zumaStatus">Tap a color to shoot matching orbs!</div>
+    <canvas id="zumaCanvas" width="320" height="220"></canvas>
+    <div class="controls">
+      <button class="btn" style="background:#ef4444" onclick="shootZuma('#ef4444')">RED</button>
+      <button class="btn" style="background:#3b82f6" onclick="shootZuma('#3b82f6')">BLUE</button>
+      <button class="btn" style="background:#eab308; color:#000" onclick="shootZuma('#eab308')">GOLD</button>
+    </div>
+    <div class="controls">
+      <button class="btn alt" onclick="startZuma()">RESET CHAIN</button>
+    </div>
+  </div>
+
+  <!-- 3. AYO OLOPON (AFRICAN MANCALA) -->
+  <div id="ayoScreen" class="screen">
+    <div class="status" id="ayoStatus">Your Turn (Bottom Row)</div>
+    <div class="ayo-board">
+      <div style="text-align:center; font-size:13px; color:#fde68a;">CPU Store: <span id="cpuStore">0</span></div>
+      <div class="ayo-row" id="cpuRow"></div>
+      <div class="ayo-row" id="playerRow"></div>
+      <div style="text-align:center; font-size:13px; color:#fde68a;">Your Store: <span id="playerStore">0</span></div>
+    </div>
+    <div class="controls">
+      <button class="btn alt" onclick="initAyo()">NEW MATCH</button>
+    </div>
+  </div>
+
+  <!-- 4. LUDO SPRINT -->
+  <div id="ludoScreen" class="screen">
+    <div class="status" id="ludoStatus">Roll 6 to start! (🔵 You vs 🔴 CPU)</div>
+    <div class="ludo-track" id="ludoTrack"></div>
+    <div class="controls">
+      <button class="btn" id="rollBtn" onclick="rollLudo()">🎲 ROLL DICE</button>
+      <button class="btn alt" onclick="initLudo()">RESET</button>
+    </div>
+  </div>
+
+  <script>
+    // Initialize Telegram Mini App
+    if (window.Telegram && window.Telegram.WebApp) {
+      window.Telegram.WebApp.ready();
+      window.Telegram.WebApp.expand();
+    }
+
+    // Register Offline Service Worker
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+
+    let activeLoop = null;
+
+    function goHome() {
+      clearInterval(activeLoop);
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById('menuScreen').classList.add('active');
+      document.getElementById('backBtn').style.display = 'none';
+      document.getElementById('headerTitle').innerText = 'LOCODREAMZ ARCADE';
+    }
+
+    function openGame(game) {
+      clearInterval(activeLoop);
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById('backBtn').style.display = 'block';
+
+      if (game === 'temple') {
+        document.getElementById('templeScreen').classList.add('active');
+        document.getElementById('headerTitle').innerText = 'TEMPLE DASH';
+        startTemple();
+      } else if (game === 'zuma') {
+        document.getElementById('zumaScreen').classList.add('active');
+        document.getElementById('headerTitle').innerText = 'ZUMA MATCH';
+        startZuma();
+      } else if (game === 'ayo') {
+        document.getElementById('ayoScreen').classList.add('active');
+        document.getElementById('headerTitle').innerText = 'AYO OLOPON';
+        initAyo();
+      } else if (game === 'ludo') {
+        document.getElementById('ludoScreen').classList.add('active');
+        document.getElementById('headerTitle').innerText = 'LUDO SPRINT';
+        initLudo();
+      }
+    }
+
+    /* ================= 1. TEMPLE DASH ================= */
+    let lane = 1, obstacles = [], tScore = 0, tOver = false;
+    function startTemple() {
+      clearInterval(activeLoop);
+      lane = 1; obstacles = []; tScore = 0; tOver = false;
+      const canvas = document.getElementById('templeCanvas');
+      const ctx = canvas.getContext('2d');
+
+      activeLoop = setInterval(() => {
+        if (tOver) return;
+        ctx.clearRect(0, 0, 300, 360);
+        // Lanes
+        ctx.strokeStyle = '#283144';
+        ctx.beginPath(); ctx.moveTo(100, 0); ctx.lineTo(100, 360); ctx.moveTo(200, 0); ctx.lineTo(200, 360); ctx.stroke();
+
+        // Spawn blocks
+        if (Math.random() < 0.06) obstacles.push({ lane: Math.floor(Math.random() * 3), y: -30 });
+
+        // Draw Obstacles
+        ctx.fillStyle = '#f97316';
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+          obstacles[i].y += 6;
+          ctx.fillRect(obstacles[i].lane * 100 + 25, obstacles[i].y, 50, 30);
+          if (obstacles[i].lane === lane && obstacles[i].y > 270 && obstacles[i].y < 330) {
+            tOver = true;
+            document.getElementById('templeScore').innerText = `Game Over! Final Score: ${tScore}`;
+          }
+          if (obstacles[i].y > 360) {
+            obstacles.splice(i, 1);
+            tScore++;
+            document.getElementById('templeScore').innerText = `Score: ${tScore}`;
+          }
+        }
+        // Draw Runner
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(lane * 100 + 30, 300, 40, 40);
+      }, 30);
+    }
+    function moveRunner(dir) {
+      if (!tOver) lane = Math.max(0, Math.min(2, lane + dir));
+    }
+
+    /* ================= 2. ZUMA MATCH ================= */
+    let chain = [], zScore = 0;
+    const zColors = ['#ef4444', '#3b82f6', '#eab308'];
+    function startZuma() {
+      chain = []; zScore = 0;
+      for (let i = 0; i < 8; i++) chain.push(zColors[Math.floor(Math.random() * 3)]);
+      document.getElementById('zumaStatus').innerText = 'Clear the chain! Score: 0';
+      drawZuma();
+    }
+    function drawZuma() {
+      const ctx = document.getElementById('zumaCanvas').getContext('2d');
+      ctx.clearRect(0, 0, 320, 220);
+      chain.forEach((color, idx) => {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(35 + idx * 35, 80, 15, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '14px sans-serif';
+      ctx.fillText('▲ Match the leftmost orb color!', 65, 160);
+    }
+    function shootZuma(color) {
+      if (chain.length === 0) return;
+      if (chain[0] === color) {
+        chain.shift();
+        zScore += 10;
+        if (chain.length < 10 && Math.random() < 0.4) chain.push(zColors[Math.floor(Math.random() * 3)]);
+      } else {
+        chain.unshift(color);
+      }
+      if (chain.length === 0) {
+        document.getElementById('zumaStatus').innerText = `🎉 Cleared! Score: ${zScore}`;
+      } else if (chain.length >= 9) {
+        document.getElementById('zumaStatus').innerText = `💥 Chain Full! Game Over (${zScore})`;
+        chain = [];
+      } else {
+        document.getElementById('zumaStatus').innerText = `Orbs left: ${chain.length} | Score: ${zScore}`;
+      }
+      drawZuma();
+    }
+
+    /* ================= 3. AYO OLOPON ================= */
+    let pits = [], pStore = 0, cStore = 0, ayoTurn = 'player';
+    function initAyo() {
+      pits = [4,4,4,4,4,4, 4,4,4,4,4,4];
+      pStore = 0; cStore = 0; ayoTurn = 'player';
+      document.getElementById('ayoStatus').innerText = 'Your Turn (Tap bottom pit)';
+      renderAyo();
+    }
+    function renderAyo() {
+      document.getElementById('playerStore').innerText = pStore;
+      document.getElementById('cpuStore').innerText = cStore;
+      const pRow = document.getElementById('playerRow');
+      const cRow = document.getElementById('cpuRow');
+      pRow.innerHTML = ''; cRow.innerHTML = '';
+
+      for (let i = 11; i >= 6; i--) {
+        cRow.innerHTML += `<div class="pit">${pits[i]}</div>`;
+      }
+      for (let i = 0; i < 6; i++) {
+        const cls = (ayoTurn === 'player' && pits[i] > 0) ? 'pit playable' : 'pit';
+        pRow.innerHTML += `<div class="${cls}" onclick="playAyo(${i})">${pits[i]}</div>`;
+      }
+    }
+    function playAyo(idx) {
+      if (ayoTurn !== 'player' || pits[idx] === 0) return;
+      sowSeeds(idx, 'player');
+      ayoTurn = 'cpu';
+      renderAyo();
+      document.getElementById('ayoStatus').innerText = 'CPU thinking...';
+      setTimeout(cpuAyo, 700);
+    }
+    function sowSeeds(idx, who) {
+      let seeds = pits[idx];
+      pits[idx] = 0;
+      let pos = idx;
+      while (seeds > 0) {
+        pos = (pos + 1) % 12;
+        pits[pos]++;
+        seeds--;
+      }
+      if (pits[pos] === 2 || pits[pos] === 3) {
+        if (who === 'player' && pos >= 6) { pStore += pits[pos]; pits[pos] = 0; }
+        if (who === 'cpu' && pos < 6) { cStore += pits[pos]; pits[pos] = 0; }
+      }
+    }
+    function cpuAyo() {
+      let choices = [6,7,8,9,10,11].filter(i => pits[i] > 0);
+      if (choices.length === 0) {
+        document.getElementById('ayoStatus').innerText = pStore >= cStore ? '🎉 You Win!' : 'CPU Wins!';
+        return;
+      }
+      let pick = choices[Math.floor(Math.random() * choices.length)];
+      sowSeeds(pick, 'cpu');
+      ayoTurn = 'player';
+      document.getElementById('ayoStatus').innerText = 'Your Turn (Tap bottom pit)';
+      renderAyo();
+    }
+
+    /* ================= 4. LUDO SPRINT ================= */
+    let pPos = -1, cPos = -1, ludoBusy = false;
+    function initLudo() {
+      pPos = -1; cPos = -1; ludoBusy = false;
+      document.getElementById('ludoStatus').innerText = 'Roll 6 to enter! (🔵 You vs 🔴 CPU)';
+      renderLudo();
+    }
+    function renderLudo() {
+      const track = document.getElementById('ludoTrack');
+      track.innerHTML = '';
+      for (let i = 0; i < 20; i++) {
+        let content = i === 19 ? '🏁' : i + 1;
+        if (pPos === i && cPos === i) content = '🔵🔴';
+        else if (pPos === i) content = '🔵';
+        else if (cPos === i) content = '🔴';
+        track.innerHTML += `<div class="tile ${i===19?'goal':''}">${content}</div>`;
+      }
+    }
+    function rollLudo() {
+      if (ludoBusy) return;
+      const roll = Math.floor(Math.random() * 6) + 1;
+      if (pPos === -1) {
+        if (roll === 6) { pPos = 0; document.getElementById('ludoStatus').innerText = 'You rolled 6! Entered track!'; }
+        else { document.getElementById('ludoStatus').innerText = `You rolled ${roll}. Need 6 to start!`; }
+      } else {
+        if (pPos + roll <= 19) pPos += roll;
+        document.getElementById('ludoStatus').innerText = `You rolled ${roll}!`;
+      }
+      renderLudo();
+      if (pPos === 19) { document.getElementById('ludoStatus').innerText = '🎉 YOU WON LUDO!'; return; }
+
+      ludoBusy = true;
+      setTimeout(() => {
+        const cRoll = Math.floor(Math.random() * 6) + 1;
+        if (cPos === -1 && cRoll === 6) cPos = 0;
+        else if (cPos >= 0 && cPos + cRoll <= 19) cPos += cRoll;
+        renderLudo();
+        if (cPos === 19) document.getElementById('ludoStatus').innerText = '🔴 CPU WON LUDO!';
+        else document.getElementById('ludoStatus').innerText += ` | CPU rolled ${cRoll}`;
+        ludoBusy = false;
+      }, 650);
+    }
+  </script>
+</body>
+</html>
